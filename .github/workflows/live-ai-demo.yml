@@ -1,0 +1,42 @@
+name: Live AI demo (DeepSeek)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      LLM_LOG: runs/live/llm_calls.jsonl
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check that the model secret is configured
+        shell: bash
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::error::Add DEEPSEEK_API_KEY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Generate bibliography with the real model
+        run: |
+          python stand/sec01/refcheck/baseline_review.py --topic "Применение языковых моделей для сортировки оповещений СЗИ" --n 5 --out runs/live/baseline.bib
+      - name: Verify the generated references
+        run: |
+          python stand/sec01/refcheck/check_refs.py runs/live/baseline.bib --out runs/live/refcheck
+          if [ -f runs/live/refcheck/report.md ]; then
+            cat runs/live/refcheck/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-bibliography
+          path: runs/live/
+          if-no-files-found: ignore
+          retention-days: 7
